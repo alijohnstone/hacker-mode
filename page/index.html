@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Hacker Mode</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="theme-cli">
+<canvas id="rain" aria-hidden="true"></canvas>
+<header id="bar">
+  <div class="brand"><span class="logo">HACKER MODE</span><span id="status" class="status off" title="Connection to Claude Code">offline</span></div>
+  <div class="controls">
+    <label>Theme
+      <select id="theme">
+        <option value="cli">Classic CLI</option>
+        <option value="matrix">Matrix</option>
+        <option value="realistic">Realistic</option>
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+      </select>
+    </label>
+    <label>Speed
+      <select id="speed">
+        <option value="2">Slow</option>
+        <option value="4">Normal</option>
+        <option value="8">Fast</option>
+        <option value="16">Turbo</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="sound"> Sound</label>
+    <label class="check"><input type="checkbox" id="effects"> Effects</label>
+  </div>
+</header>
+<nav id="tabs" aria-label="Files this turn"></nav>
+<main id="screen" aria-live="off"></main>
+<div id="focus" class="overlay"><div class="box">CLICK TO HACK</div></div>
+<div id="alert" class="overlay hidden" role="alert">
+  <div class="box">
+    <div id="alert-title">ACCESS DENIED</div>
+    <div id="alert-sub"></div>
+    <div id="alert-line"></div>
+    <div id="alert-hint">Answer Claude to continue. This screen clears by itself.</div>
+  </div>
+</div>
+<div id="banner" class="overlay hidden" role="status">
+  <div class="box">
+    <div id="banner-title">ACCESS GRANTED</div>
+    <div id="banner-sub"></div>
+  </div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

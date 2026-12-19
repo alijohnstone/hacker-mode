@@ -1,0 +1,14 @@
+{
+  "name": "hacker-mode",
+  "description": "Hacker Mode for Claude Code",
+  "owner": {
+    "name": "Alasdair Johnstone"
+  },
+  "plugins": [
+    {
+      "name": "hacker-mode",
+      "source": "./",
+      "description": "Mash your keyboard while Claude works; Hacker Mode types out the real code Claude just wrote."
+    }
+  ]
+}
