@@ -178,13 +178,13 @@ function startServer() {
 }
 
 function pageModeOn() {
+  // /hacker-mode off saves {"enabled":false} in the plugin's data folder.
   const dir = process.env.CLAUDE_PLUGIN_DATA;
   if (!dir) return true;
   try {
-    const st = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
-    return st.enabled !== false && st.display === 'page';
+    return JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).enabled !== false;
   } catch {
-    return false; // no setting yet: the pane inside Claude Code is the default
+    return true; // no setting yet: on
   }
 }
 
@@ -205,8 +205,7 @@ async function send(body, { allowStart, budgetMs }) {
 
 (async () => {
   try {
-    // /hacker-mode in Claude Code saves only on/off and where to show it. The
-    // browser page needs these hooks only when it's on and set to "page".
+    // /hacker-mode in Claude Code can turn Hacker Mode off.
     if (!pageModeOn()) return;
     const raw = await readStdin();
     const ev = JSON.parse(raw || '{}');
@@ -217,7 +216,7 @@ async function send(body, { allowStart, budgetMs }) {
     const quick = name === 'SessionEnd' || name === 'Interrupt';
     const r = await send(body, { allowStart: !quick, budgetMs: quick ? 700 : 2500 });
     if (name === 'SessionStart' && ev.source === 'startup' && r === 'ok') {
-      process.stdout.write(JSON.stringify({ systemMessage: `Hacker Mode is on: open http://localhost:${PORT} on your second screen` }) + '\n');
+      process.stdout.write(JSON.stringify({ systemMessage: `Hacker Mode is on: open http://localhost:${PORT} (in the Claude desktop app, open the Browser pane with Cmd+Shift+B)` }) + '\n');
     }
   } catch {
     // Stay silent: Hacker Mode must never get in Claude's way.

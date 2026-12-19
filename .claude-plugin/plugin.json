@@ -1,8 +1,8 @@
 {
   "name": "hacker-mode",
   "displayName": "Hacker Mode",
-  "version": "0.3.1",
-  "description": "Mash your keyboard while Claude works. Hacker Mode types out the real code Claude just wrote, a few characters per keypress, in a pane inside Claude Code or on a local browser page. Turn it on or off with /hacker-mode. Fully local: nothing leaves your machine and nothing is saved.",
+  "version": "0.3.2",
+  "description": "Mash your keyboard while Claude works. A local page types out the real code Claude just wrote, a few characters per keypress. Turn it on or off with /hacker-mode. Fully local: nothing leaves your machine and nothing is saved.",
   "author": {
     "name": "Alasdair Johnstone"
   },
