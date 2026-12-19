@@ -1,6 +1,6 @@
 # Hacker Mode for Claude Code
 
-Mash your keyboard while Claude works. A page on your second screen "types" the real code Claude just wrote, a few characters per keypress, then flashes ACCESS GRANTED when Claude finishes. Inspired by Hacker Typer.
+Hack in to the mainframe while Claude works. 
 
 Version 0.3.0, a test build.
 
