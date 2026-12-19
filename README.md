@@ -2,7 +2,7 @@
 
 Hack in to the mainframe while Claude works. 
 
-Version 0.3.0, a test build.
+Version 0.3.1, a test build.
 
 ## Install
 
@@ -31,15 +31,15 @@ Your choice is remembered between sessions. To remove it completely, uninstall i
 
 ## Use it
 
-Send Claude a prompt as usual. The Hacker Mode pane opens beside your chat (or above the prompt in a narrow terminal) and takes the keyboard, so you can mash any keys right away.
+Send Claude a prompt as usual. The Hacker Mode pane opens beside your chat, with a `root@mainframe:~$` field at the top. Click that field and mash any keys. In the terminal the field usually has the keyboard already as soon as you send your prompt.
 
 - Before any edit lands, it types Claude's thinking and reply as code comments, and tool calls as terminal lines.
 - When Claude edits a file, it replays the whole updated file: unchanged lines zip past, new and changed lines come out a few characters per keypress.
-- When Claude stops to wait for you (a permission prompt, a question, or a plan to approve), it stops and shows ACCESS DENIED, INPUT REQUIRED or AUTHORIZATION REQUIRED. Press Esc and answer Claude. Hacker Mode never answers prompts for you.
-- When Claude finishes, it types out whatever you haven't reached, shows ACCESS GRANTED, and gives the keyboard back to the prompt.
-- Press Esc at any time to type to Claude. To go back to mashing, click the pane or press Ctrl+X then Tab.
+- When Claude stops to wait for you (a permission prompt, a question, or a plan to approve), it stops and shows ACCESS DENIED, INPUT REQUIRED or AUTHORIZATION REQUIRED. Answer Claude in the chat. Hacker Mode never answers prompts for you.
+- When Claude finishes, it types out whatever you haven't reached and shows ACCESS GRANTED.
+- To type to Claude, click the chat box (in the terminal, press Esc). To go back to mashing, click the field again (in the terminal, Ctrl+X then Tab also works).
 
-Nothing you type in the pane reaches Claude or changes a file.
+What you type in the field never reaches Claude or changes a file; it only counts your keypresses.
 
 ### The browser page
 
@@ -64,7 +64,7 @@ pkill -f hacker-mode/scripts/server.js
 ## Troubleshooting
 
 - **No pane appears.** Check `/hacker-mode status`. The pane needs Claude Code v2.1.287 or later (the desktop app shows its version under `/status`), and your organization can turn plugin code like this off.
-- **The pane didn't take the keyboard.** It only takes it when your prompt box is empty. Click the pane or press Ctrl+X then Tab.
+- **Typing goes into the chat box instead.** Click the `root@mainframe:~$` field in the Hacker Mode pane first.
 - **The page says offline.** Check that `/hacker-mode page` is set, then send a prompt; the first hook starts the server.
 - **Nothing happens when I type.** Click the page first: a browser tab only gets keys while it has focus.
 - **ACCESS DENIED stays up after I answered.** It clears on Claude's next step, or when Claude finishes.

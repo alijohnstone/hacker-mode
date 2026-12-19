@@ -15,9 +15,9 @@ const REPLAY_CAP = 400; // lines replayed per edit
 const EDIT_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 const WAIT_LINES = ['compiling...', 'bypassing firewall...', 'decrypting payload...', 'rerouting through proxy...', 'escalating privileges...', 'injecting packets...', 'cracking hashes...'];
 const ALERTS = {
-  permission: ['ACCESS DENIED', 'FIREWALL: Claude needs your permission. Press Esc and answer it.'],
-  question: ['INPUT REQUIRED', 'Claude asked you a question. Press Esc and answer it.'],
-  plan: ['AUTHORIZATION REQUIRED', 'Claude wants you to approve its plan. Press Esc and answer it.'],
+  permission: ['ACCESS DENIED', 'FIREWALL: Claude needs your permission. Answer it in Claude Code.'],
+  question: ['INPUT REQUIRED', 'Claude asked you a question. Answer it in Claude Code.'],
+  plan: ['AUTHORIZATION REQUIRED', 'Claude wants you to approve its plan. Answer it in Claude Code.'],
 };
 
 // ---- settings (only on/off and where to show it are saved) -------------------
@@ -57,7 +57,20 @@ const S = {
   prev: new Map(), // file -> content Claude last left it in, this session only
   partial: { thinking: '', text: '' },
   finishTimer: null,
+  inputLen: 0, // length of the text in the mash field, to count keys
+  surface: null, // where the pane was last drawn: terminal, desktop or vscode
 };
+
+// You mash into a text field in the pane: it's the one way to type into a pane
+// that works in the terminal, the desktop app and VS Code alike. Each change of
+// its text is one or more keypresses.
+function mashText(value) {
+  const len = String(value || '').length;
+  if (len === 0 && S.inputLen > 0) { S.inputLen = 0; return; } // the field was cleared, not typed in
+  const n = Math.max(1, Math.min(12, Math.abs(len - S.inputLen)));
+  S.inputLen = len;
+  for (let i = 0; i < n; i++) mash();
+}
 
 function newLine(cls) {
   S.cur = { text: '', cls: cls || '' };
@@ -205,6 +218,7 @@ function mash() {
 }
 
 function turnStart() {
+  S.inputLen = 0;
   if (S.finishTimer) { S.finishTimer.cancel(); S.finishTimer = null; }
   S.code = []; S.filler = []; S.typing = null; S.blocked = null; S.banner = null;
   S.files = new Set(); S.changed = 0; S.keys = 0; S.typed = 0;
@@ -258,10 +272,12 @@ function finish($, kind) {
     S.banner = { title, sub, bad };
     S.state = 'done';
     redraw($);
-    // Hand the keyboard back to the prompt so you can type your next message:
-    // close the pane and open it again without the keyboard.
-    await closePane($);
-    if (paneOn()) await openPane($, false);
+    // In the terminal, hand the keyboard back to the prompt so you can type
+    // your next message: close the pane and open it again without the keyboard.
+    if (S.surface === 'terminal') {
+      await closePane($);
+      if (paneOn()) await openPane($, false);
+    }
   };
   if (!total) { done(); return; }
   S.finishTimer = $.clock.every(33, () => {
@@ -276,9 +292,9 @@ function finish($, kind) {
 export function register(on) {
   on('session.start', async ($, e, next) => {
     await loadSettings($);
-    instant('HACKER MODE v0.3', 'sys');
+    instant('HACKER MODE v0.3.1', 'sys');
     instant('// runs inside Claude Code. nothing leaves this machine, nothing is saved.', 'comment');
-    instant('> send Claude a prompt, then mash any keys here. Esc gives the keyboard back.', 'wait');
+    instant('> send Claude a prompt, then mash any keys in the field above.', 'wait');
     try {
       await $.command.register({ name: 'hacker-mode', description: 'Hacker Mode: turn it on or off, or choose the pane or the browser page', argumentHint: '[on|off|pane|page|status]' });
     } catch { /* name taken */ }
@@ -400,21 +416,9 @@ export function register(on) {
     return next(e);
   });
 
-  // Every key you press while the pane has the keyboard is a mash, except
-  // Esc (which hands the keyboard back) and shortcuts with Ctrl or Cmd.
-  on('ui.key', { component: 'Pane' }, async ($, e, next) => {
-    if (e.requestId !== PANE) return next(e);
-    const k = String(e.key || '');
-    if (e.ctrl || e.meta || k === 'escape' || k === 'tab') return next(e);
-    if (['up', 'down', 'pageup', 'pagedown', 'home', 'end'].includes(k)) return next(e);
-    mash();
-    redraw($);
-    return {};
-  });
-
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e);
-    const { Box, Text } = $.ui.resolve(e);
+    const { Box, Text, Input } = $.ui.resolve(e);
     const rows = Math.max(8, ((e.props && e.props.scroll && e.props.scroll.bodyRows) || 30) - 4);
     const width = Math.max(20, (e.props && e.props.bodyColumns) || 80);
     const color = { sys: 'success', header: 'success', comment: 'subtle', thinking: 'subtle', tool: 'subtle', wait: 'subtle', note: 'subtle', code: 'success', changed: 'success' };
@@ -428,12 +432,25 @@ export function register(on) {
       wrap: 'truncate-end',
       children: [(l.text || ' ') + (i === arr.length - 1 && S.lines.length - 1 === lastIdx && S.state === 'live' ? '█' : '')],
     }));
+    S.surface = e.surface || null;
+    const terminal = e.surface === 'terminal';
     const status = !settings.enabled ? 'off · /hacker-mode to turn on'
       : settings.display !== 'pane' ? 'on the browser page · /hacker-mode pane to show it here'
-      : e.props && e.props.isFocused ? 'mash any keys · Esc to type to Claude'
-      : S.state === 'live' ? 'click here or press Ctrl+X then Tab to hack'
-      : 'waiting for your next prompt';
+      : terminal ? (e.props && e.props.isFocused ? 'mash any keys · Esc to type to Claude' : 'click the field below, or press Ctrl+X then Tab, then mash')
+      : 'click the field below and mash any keys · click the chat box to type to Claude';
     const children = [Text({ key: 'status', dimColor: true, wrap: 'truncate-end', children: ['HACKER MODE · ' + status] })];
+    if (paneOn()) {
+      children.push(Input({
+        key: 'mash',
+        label: 'root@mainframe:~$',
+        placeholder: S.state === 'live' ? 'click here and mash any keys' : 'mash here once Claude is working',
+        value: '',
+        autoFocus: true,
+        submitLabel: 'hack',
+        onInput: (v) => { mashText(v); $.ui.invalidate('ui.render'); },
+        onSubmit: (v) => { mashText(v + '\n'); $.ui.invalidate('ui.render'); },
+      }));
+    }
     if (S.blocked) {
       const [title, sub] = ALERTS[S.blocked.reason] || ALERTS.permission;
       children.push(Box({ key: 'alert', flexDirection: 'column', borderStyle: 'double', borderColor: 'error', paddingX: 1, children: [
