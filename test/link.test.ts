@@ -47,7 +47,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ cwd: '/', surface, isInteractive: true })
     const ui = await $.ui.mount({ ...ROW, surface })
     const link = await ui.find({ type: 'Link' })
-    expect(link?.props.href).toBe('http://localhost:4747')
+    expect(link?.props.href).toBe('http://localhost:1337')
     await ui.unmount()
   })
 }
@@ -64,7 +64,7 @@ test('the link shows even when an old page is still open', async ($, on) => {
   engine(on, { clients: 3 })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
-  expect((await ui.find({ type: 'Link' }))?.props.href).toBe('http://localhost:4747')
+  expect((await ui.find({ type: 'Link' }))?.props.href).toBe('http://localhost:1337')
   await ui.unmount()
 })
 
@@ -109,7 +109,7 @@ test('in the desktop app, the page opens in the Browser pane by itself', async (
   const eng = engine(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await eng.clock.advance(0)
-  expect(opened(eng.pane)).toEqual(['http://localhost:4747'])
+  expect(opened(eng.pane)).toEqual(['http://localhost:1337'])
   expect(eng.via.every((v) => v === 'tool')).toBe(true)
 })
 
@@ -117,7 +117,7 @@ test('without the pane tools in the session, it falls back to MCP', async ($, on
   const eng = engine(on, { mcpOnly: true })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await eng.clock.advance(0)
-  expect(opened(eng.pane)).toEqual(['http://localhost:4747'])
+  expect(opened(eng.pane)).toEqual(['http://localhost:1337'])
   expect(eng.via).toContain('mcp')
 })
 
@@ -129,7 +129,7 @@ test('it opens on HACKER_MODE_PORT', async ($, on) => {
 })
 
 test('no second tab when Hacker Mode is already open in the pane', async ($, on) => {
-  const eng = engine(on, { tabs: 'Tab 3: HACKER MODE http://localhost:4747/ (active)' })
+  const eng = engine(on, { tabs: 'Tab 3: HACKER MODE http://localhost:1337/ (active)' })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await eng.clock.advance(0)
   expect(opened(eng.pane)).toEqual([])
@@ -150,7 +150,7 @@ test('nothing opens when Hacker Mode is off', async ($, on) => {
 })
 
 test('Open beside chat opens no second tab when one is already there', async ($, on) => {
-  const eng = engine(on, { tabs: 'Tab 3: http://localhost:4747/' })
+  const eng = engine(on, { tabs: 'Tab 3: http://localhost:1337/' })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await eng.clock.advance(0)
   const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })

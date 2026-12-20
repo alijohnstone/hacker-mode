@@ -11,7 +11,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { VERSION, isOlder } = require('./version');
 
-const PORT = Number(process.env.HACKER_MODE_PORT) || 4747;
+const PORT = Number(process.env.HACKER_MODE_PORT) || 1337;
 const HOST = '127.0.0.1';
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // skip replaying files bigger than 2 MB
 const MAX_TEXT = 2000; // cap on filler snippets

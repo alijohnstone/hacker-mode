@@ -2,7 +2,7 @@
 
 Hack in to the mainframe while Claude works. 
 
-Version 0.4.3, a test build.
+Version 0.4.4, a test build.
 
 ## Install
 
@@ -19,7 +19,7 @@ It works on macOS and Linux, not on Windows. It needs Node.js 18 or later (`node
 Then start a new Claude Code session. Hacker Mode is on from the start.
 
 - **In the Claude desktop app**, the page opens by itself in the Browser pane beside your chat. If the pane isn't showing, press Cmd+Shift+B. A row above the prompt says **Hacker Mode is on**, with an **Open beside chat** button to open it again. If a Hacker Mode tab is already open in the pane, it doesn't open another.
-- **In a terminal**, the row has an **Open Hacker Mode** link to http://localhost:4747 instead. Any browser window works, for example on a second screen.
+- **In a terminal**, the row has an **Open Hacker Mode** link to http://localhost:1337 instead. Any browser window works, for example on a second screen.
 
 The row stays until you press Hide.
 
@@ -64,14 +64,14 @@ pkill -f 'hacker-mode/.*scripts/server.js'
 
 ## Troubleshooting
 
-- **Nothing opens by itself, and there's no row above the prompt or `/hacker-mode`.** Those come from the plugin's code part, which needs a Claude Code feature that is still being switched on for people gradually. Without it, Hacker Mode itself still works: open http://localhost:4747 yourself (in the desktop app, in the Browser pane with Cmd+Shift+B), send a prompt and mash keys. To switch it off without `/hacker-mode`, disable the plugin in `/plugin`.
+- **Nothing opens by itself, and there's no row above the prompt or `/hacker-mode`.** Those come from the plugin's code part, which needs a Claude Code feature that is still being switched on for people gradually. Without it, Hacker Mode itself still works: open http://localhost:1337 yourself (in the desktop app, in the Browser pane with Cmd+Shift+B), send a prompt and mash keys. To switch it off without `/hacker-mode`, disable the plugin in `/plugin`.
 - **There's no row above the prompt, but `/hacker-mode` exists.** You pressed Hide, or Hacker Mode is off. `/hacker-mode status` brings the row back.
-- **The page didn't open in the Browser pane.** Press **Open beside chat** above the prompt. If it says it couldn't open the pane, press Cmd+Shift+B and go to http://localhost:4747 there. (The plain link in the row opens wherever the desktop app sends links, which may be your usual browser.)
+- **The page didn't open in the Browser pane.** Press **Open beside chat** above the prompt. If it says it couldn't open the pane, press Cmd+Shift+B and go to http://localhost:1337 there. (The plain link in the row opens wherever the desktop app sends links, which may be your usual browser.)
 - **The page says offline.** Check `/hacker-mode status`, then send a prompt; the first hook starts the server.
 - **Nothing happens when I type.** Click the page first: a browser tab only gets keys while it has focus.
 - **The page looks out of date after an update.** Start a new Claude Code session, or send a prompt in one: Hacker Mode replaces a page server left over from an older version, and open pages reload by themselves. If you're updating from 0.3.2 or earlier, reload the page once yourself.
 - **ACCESS DENIED stays up after I answered.** It clears when the step you allowed finishes, or when Claude finishes. A long command keeps it up until the command ends.
-- **Port 4747 is taken.** Set another port before starting Claude Code, for example `export HACKER_MODE_PORT=4848`, then open http://localhost:4848.
+- **Port 1337 is taken.** Set another port before starting Claude Code, for example `export HACKER_MODE_PORT=4848`, then open http://localhost:4848.
 - **The page never connects.** Hacker Mode needs Node.js on your PATH (`node --version`). If it's missing, install it (`brew install node`) and start a new session.
 
 ## Limits in this version
