@@ -2,7 +2,7 @@
 
 Hack in to the mainframe while Claude works. 
 
-Version 0.4.2, a test build.
+Version 0.4.3, a test build.
 
 ## Install
 
@@ -84,7 +84,7 @@ pkill -f 'hacker-mode/.*scripts/server.js'
 
 `hooks/hooks.json` runs `scripts/hook.sh` on Claude Code events (session start, your prompt, Claude's streamed text, tool calls, permission prompts, file edits, finish, interrupt, session end). Unless Hacker Mode is switched off, it runs `scripts/hook.js`, which trims each event, reads the edited file, and posts it to `scripts/server.js` on 127.0.0.1. The server diffs each file against its previous version, marks the changed lines, and pushes everything to the page in `page/` over Server-Sent Events. Hooks run in the background and always succeed quietly, so they never slow Claude down or block it.
 
-`hooks/mod.js` is a small Claude Code mod that adds the `/hacker-mode` switch and the row above the prompt. In the desktop app it opens the page with the Browser pane's own `preview_start` tool (the `Claude_Browser` server), after checking with `tabs_context` that no Hacker Mode tab is open there already.
+`hooks/mod.js` is a small Claude Code mod that adds the `/hacker-mode` switch and the row above the prompt. In the desktop app it opens the page with the Browser pane's own `preview_start` tool (`mcp__Claude_Browser__preview_start`, run through `$.tool.call` as Claude's own tool calls are, with the plugin's MCP access as a fallback), after checking with `tabs_context` that no Hacker Mode tab is open there already.
 
 After an update, the first hook of a session (or of a prompt) asks any Hacker Mode server already on the port for its version, and asks an older one to stop so this version's starts. It leaves a same-or-newer server, and anything that isn't Hacker Mode, alone.
 
