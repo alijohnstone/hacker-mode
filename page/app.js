@@ -91,7 +91,24 @@
   let waitShown = false;
   const stats = { files: new Set(), changed: 0, keys: 0, typed: 0 };
 
-  const WAIT_LINES = ['compiling...', 'bypassing firewall...', 'decrypting payload...', 'rerouting through proxy...', 'escalating privileges...', 'injecting packets...', 'cracking hashes...'];
+  const WAIT_LINES = [
+    '> compiling object modules...',
+    '> bypassing firewall :: port 1337 open',
+    '> decrypting payload [aes-256-gcm]...',
+    '> rerouting stream through local loopback proxy...',
+    '> escalating worker thread privileges...',
+    '> injecting telemetry packets into uplink...',
+    '> cracking hash table collisions [0x19f]...',
+    '> probing symbol table: 4096 entries mapped',
+    '> handshake ok :: 127.0.0.1 -> ring0 [2048-bit]',
+    '> scanning ast nodes :: resolving module graph...',
+    '> verifying checksum :: sha256 match',
+    '> indexing memory pages: 128/128 clean',
+    '> flushing ring buffer :: latency 0.42ms',
+    '> verifying certificate chain :: root anchor trusted',
+    '> syncing bytecode cache :: 0 warnings, 0 errors',
+    '> negotiating cipher suite :: chacha20-poly1305',
+  ];
 
   function stripMd(s) { return s.replace(/\*\*|__|`/g, '').replace(/^#+\s*/, '').replace(/^\s*[-*]\s+/, '• '); }
 
@@ -161,7 +178,8 @@
       }
       const take = Math.min(budget, tok.text.length - typing.pos);
       typeInto(tok.text.slice(typing.pos, typing.pos + take));
-      typing.pos += take; budget -= take; shown += take;
+      typing.pos += take; budget -= take;
+      if (tok.cls !== 'wait') shown += take;
       if (typing.pos >= tok.text.length) {
         typing = null;
         // Don't run on from code into filler in one press.
@@ -173,15 +191,11 @@
     return shown;
   }
 
-  // One waiting line that cycles in place, so typing ahead of Claude doesn't fill the screen.
+  // Stream waiting lines through the filler lane when typing gets ahead of
+  // Claude, so every keypress reveals text while real code still preempts it.
   let waitIdx = 0;
-  function showWait() {
-    if (waitShown && (cur.dataset.raw.match(/\.+$/) || [''])[0].length < 8) { typeInto('.'); scrollDown(); return; }
-    const line = '> ' + WAIT_LINES[waitIdx++ % WAIT_LINES.length];
-    if (waitShown) { cur.dataset.raw = line; cur.textContent = line; }
-    else { endLine(); newLine('wait'); typeInto(line); }
-    waitShown = true;
-    scrollDown();
+  function queueWait() {
+    filler.push({ text: WAIT_LINES[waitIdx++ % WAIT_LINES.length], cls: 'wait', mode: 'slow' });
   }
 
   function onKey() {
@@ -195,9 +209,9 @@
     if (state === 'finishing') return;
     if (blocked) { nudgeAlert(); return; }
     const n = settings.speed;
+    if (!code.length && !filler.length && !typing) queueWait();
     const shown = reveal(n, Math.max(2, Math.round(n * 1.5)));
     stats.typed += shown;
-    if (!shown && !typing) showWait();
   }
 
   // ---- Claude is waiting for you -------------------------------------------
