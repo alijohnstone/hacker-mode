@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 
 const ROW = {
   plugin: 'hacker-mode',
@@ -6,19 +6,18 @@ const ROW = {
   props: { hasSurvey: false },
 } as const
 
-// Stand in for the engine: no saved setting, a page server with `clients`
-// pages open, and a place to see what was saved.
+// Stand in for the engine: no saved setting unless given, a page server with
+// `clients` pages open, and a record of what was saved.
 function engine(on: any, opts: { clients?: number; saved?: string; port?: string } = {}) {
   const writes: string[] = []
-  const clock = mock.clock(on)
-  let clients = opts.clients ?? 0
+  const clients = opts.clients ?? 0
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data', ...(opts.port ? { HACKER_MODE_PORT: opts.port } : {}) } }))
   on('fs.read', () => (opts.saved != null ? { value: opts.saved } : { deny: 'missing' }))
   on('fs.write', (_: any, e: any) => { writes.push(String(e.text)); opts.saved = writes[writes.length - 1]; return { value: {} } })
   on('command.register', () => ({ value: { command: 'hacker-mode' } }))
   on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ app: 'hacker-mode', clients }) } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
-  return { writes, clock, openPage: () => { clients = 1 } }
+  return { writes }
 }
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -40,22 +39,11 @@ test('the link uses HACKER_MODE_PORT', async ($, on) => {
   await ui.unmount()
 })
 
-test('no link when the page is already open', async ($, on) => {
-  engine(on, { clients: 1 })
+test('the link shows even when an old page is still open', async ($, on) => {
+  engine(on, { clients: 3 })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
-  expect(await ui.find({ type: 'Link' })).toBeUndefined()
-  await ui.unmount()
-})
-
-test('the link goes away by itself once the page is open', async ($, on) => {
-  const eng = engine(on)
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
-  expect(await ui.find({ type: 'Link' })).toBeDefined()
-  eng.openPage()
-  await eng.clock.advance(2000)
-  expect(await ui.find({ type: 'Link' })).toBeUndefined()
+  expect((await ui.find({ type: 'Link' }))?.props.href).toBe('http://localhost:4747')
   await ui.unmount()
 })
 

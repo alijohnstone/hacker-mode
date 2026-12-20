@@ -380,6 +380,7 @@
 
   // ---- connection ----------------------------------------------------------
   function setStatus(cls, text) { statusEl.className = 'status ' + cls; statusEl.textContent = text; }
+  let serverVersion = null; // the version this page was loaded from
   function connect() {
     const es = new EventSource('/events');
     es.onopen = () => setStatus('on', 'connected');
@@ -387,7 +388,11 @@
     es.onmessage = (e) => {
       let msg; try { msg = JSON.parse(e.data); } catch { return; }
       switch (msg.type) {
-        case 'hello': setStatus('on', 'connected'); break;
+        case 'hello':
+          // Hacker Mode was updated while this page was open: load the new page.
+          if (serverVersion && msg.version && msg.version !== serverVersion) { location.reload(); return; }
+          serverVersion = msg.version || serverVersion;
+          setStatus('on', 'connected'); break;
         case 'turn-start': turnStart(); break;
         case 'code':
           if (state === 'idle' || state === 'done') turnStart();
@@ -411,7 +416,7 @@
   // ---- boot ----------------------------------------------------------------
   applySettings();
   setFocused();
-  instantLine('HACKER MODE v0.3.2', 'sys');
+  instantLine('HACKER MODE v0.4.1', 'sys');
   instantLine('// local uplink on this machine only. nothing leaves it, nothing is saved.', 'comment');
   instantLine('> awaiting transmission. prompt Claude Code, then mash any keys here.', 'wait');
   newLine('');

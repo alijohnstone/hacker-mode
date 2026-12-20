@@ -8,6 +8,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { VERSION, isOlder } = require('./version');
 
 const PORT = Number(process.env.HACKER_MODE_PORT) || 4747;
 const HOST = '127.0.0.1';
@@ -216,11 +217,19 @@ const server = http.createServer((req, res) => {
     if (origin || req.headers['x-hacker-mode'] !== '1' || !String(req.headers['content-type'] || '').startsWith('application/json')) {
       return send(res, 403, 'forbidden');
     }
-    if (url.pathname === '/quit') { send(res, 204, ''); setTimeout(() => process.exit(0), 50); return; }
     let size = 0; const chunks = [];
     req.on('data', (c) => { size += c.length; if (size > MAX_BODY) { req.destroy(); } else chunks.push(c); });
     req.on('end', () => {
-      try { handleEvent(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { /* ignore bad input */ }
+      let body = null;
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* ignore bad input */ }
+      if (url.pathname === '/quit') {
+        // A newer plugin version asks only servers older than itself to stop.
+        if (body && body.olderThan && !isOlder(VERSION, body.olderThan)) return send(res, 409, 'not older');
+        send(res, 204, '');
+        setTimeout(() => process.exit(0), 50);
+        return;
+      }
+      try { if (body) handleEvent(body); } catch { /* ignore bad input */ }
       send(res, 204, '');
     });
     return;
@@ -230,13 +239,13 @@ const server = http.createServer((req, res) => {
   if (origin && !ALLOWED_ORIGINS.has(origin)) return send(res, 403, 'forbidden');
 
   if (url.pathname === '/health') {
-    return send(res, 200, JSON.stringify({ app: 'hacker-mode', clients: clients.size }), { 'content-type': 'application/json' });
+    return send(res, 200, JSON.stringify({ app: 'hacker-mode', version: VERSION, clients: clients.size }), { 'content-type': 'application/json' });
   }
 
   if (url.pathname === '/events') {
     res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'text/event-stream', connection: 'keep-alive' });
     res.write('retry: 2000\n\n');
-    res.write(`data: ${JSON.stringify({ type: 'hello', active: !!activeSession })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: 'hello', version: VERSION, active: !!activeSession })}\n\n`);
     clients.add(res);
     lastActivity = Date.now();
     req.on('close', () => { clients.delete(res); lastActivity = Date.now(); });
