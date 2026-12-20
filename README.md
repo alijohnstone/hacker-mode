@@ -2,7 +2,7 @@
 
 Hack in to the mainframe while Claude works. 
 
-Version 0.3.2, a test build.
+Version 0.4.0, a test build.
 
 ## Install
 
@@ -16,16 +16,19 @@ Or inside a Claude Code session: `/plugin install alijohnstone/hacker-mode`
 
 It needs Node.js 18 or later (`node --version`; `brew install node` if it's missing).
 
-Then start a new Claude Code session and open http://localhost:4747. In the Claude desktop app, open the Browser pane with Cmd+Shift+B and go there, so Hacker Mode sits beside your chat on one screen. Any other browser window works too, for example on a second screen.
+Then start a new Claude Code session. Hacker Mode is on from the start, and a row above the prompt says **Hacker Mode is on: Open Hacker Mode**. Click the link. In the Claude desktop app it can open in the Browser pane, so Hacker Mode sits beside your chat on one screen (the first time you click a link, the app asks whether links open there or in your usual browser). The row goes away once the page is open, or when you press Hide.
+
+Claude Code doesn't let a plugin open the Browser pane by itself, so it's one click rather than none. You can also open http://localhost:4747 yourself, in the Browser pane (Cmd+Shift+B) or any other browser window, for example on a second screen.
 
 ## Turn it on or off: /hacker-mode
 
 Type these at the Claude Code prompt. They run instantly and don't use a turn.
 
 - `/hacker-mode`: switch it on or off
-- `/hacker-mode status`: say whether it's on, with the page's address
+- `/hacker-mode on` or `/hacker-mode off`: switch it on or off directly
+- `/hacker-mode status`: say whether it's on, and show the Open Hacker Mode link again
 
-Your choice is remembered between sessions. You can also switch the whole plugin off in `/plugin`, under Installed.
+Your choice is remembered between sessions: once it's off, new sessions start with it off and show no link. Uninstalling the plugin switches it off completely and deletes that saved choice. You can also switch the whole plugin off in `/plugin`, under Installed.
 
 ## Use it
 
@@ -58,6 +61,7 @@ pkill -f hacker-mode/scripts/server.js
 
 ## Troubleshooting
 
+- **There's no Open Hacker Mode link.** It only shows while no Hacker Mode page is open, and not after you turn Hacker Mode off. `/hacker-mode status` brings it back.
 - **The page says offline.** Check `/hacker-mode status`, then send a prompt; the first hook starts the server.
 - **Nothing happens when I type.** Click the page first: a browser tab only gets keys while it has focus.
 - **ACCESS DENIED stays up after I answered.** It clears on Claude's next step, or when Claude finishes.
@@ -75,7 +79,7 @@ pkill -f hacker-mode/scripts/server.js
 
 `hooks/hooks.json` runs `scripts/hook.sh` on Claude Code events (session start, your prompt, Claude's streamed text, tool calls, permission prompts, file edits, finish, interrupt, session end). Unless Hacker Mode is switched off, it runs `scripts/hook.js`, which trims each event, reads the edited file, and posts it to `scripts/server.js` on 127.0.0.1. The server diffs each file against its previous version, marks the changed lines, and pushes everything to the page in `page/` over Server-Sent Events. Hooks run in the background and always succeed quietly, so they never slow Claude down or block it.
 
-`hooks/mod.js` is a small Claude Code mod that adds the `/hacker-mode` switch.
+`hooks/mod.js` is a small Claude Code mod that adds the `/hacker-mode` switch and the Open Hacker Mode link above the prompt. To hide the link once the page is open, it asks the local server (`/health` on 127.0.0.1) every 2 seconds whether a page is connected, and stops asking once one is. Its tests run with `claude plugin test .`.
 
 ## Publish it (for the author)
 

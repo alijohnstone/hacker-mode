@@ -214,10 +214,8 @@ async function send(body, { allowStart, budgetMs }) {
     const name = ev.hook_event_name;
     // Session end and interrupts have short time budgets and never start the server.
     const quick = name === 'SessionEnd' || name === 'Interrupt';
-    const r = await send(body, { allowStart: !quick, budgetMs: quick ? 700 : 2500 });
-    if (name === 'SessionStart' && ev.source === 'startup' && r === 'ok') {
-      process.stdout.write(JSON.stringify({ systemMessage: `Hacker Mode is on: open http://localhost:${PORT} (in the Claude desktop app, open the Browser pane with Cmd+Shift+B)` }) + '\n');
-    }
+    // The "Open Hacker Mode" link at session start comes from hooks/mod.js.
+    await send(body, { allowStart: !quick, budgetMs: quick ? 700 : 2500 });
   } catch {
     // Stay silent: Hacker Mode must never get in Claude's way.
   }
