@@ -1,6 +1,6 @@
 // Hacker Mode page. Connects only to the local Hacker Mode server it was served
 // from, and keeps everything in this tab's memory. Your settings (theme, speed,
-// sound, effects) are the only thing remembered, in this browser.
+// auto, sound, effects) are the only thing remembered, in this browser.
 (() => {
   'use strict';
 
@@ -13,15 +13,17 @@
 
   // ---- settings ------------------------------------------------------------
   const SETTINGS_KEY = 'hacker-mode-settings';
-  const settings = Object.assign({ theme: 'cli', speed: 8, sound: false, effects: true },
+  const settings = Object.assign({ theme: 'cli', speed: 8, auto: false, sound: false, effects: true },
     (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } })());
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ } }
   function applySettings() {
     document.body.className = document.body.className.replace(/\btheme-\S+/g, '').trim();
     document.body.classList.add('theme-' + settings.theme);
     document.body.classList.toggle('no-effects', !settings.effects);
+    document.body.classList.toggle('auto', !!settings.auto);
     $('theme').value = settings.theme;
     $('speed').value = String(settings.speed);
+    $('auto').checked = !!settings.auto;
     $('sound').checked = settings.sound;
     $('effects').checked = settings.effects;
     rain.toggle();
@@ -31,6 +33,7 @@
   const giveBack = (e) => { e.target.blur(); window.focus(); };
   $('theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); applySettings(); giveBack(e); });
   $('speed').addEventListener('change', (e) => { settings.speed = Number(e.target.value) || 8; saveSettings(); giveBack(e); });
+  $('auto').addEventListener('change', (e) => { settings.auto = e.target.checked; saveSettings(); applySettings(); giveBack(e); });
   $('sound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); giveBack(e); });
   $('effects').addEventListener('change', (e) => { settings.effects = e.target.checked; saveSettings(); applySettings(); giveBack(e); });
 
@@ -89,7 +92,7 @@
   let typing = null; // { tok, pos, lane }
   let state = 'idle'; // idle | live | finishing | done
   let waitShown = false;
-  const stats = { files: new Set(), changed: 0, keys: 0, typed: 0 };
+  const stats = { files: new Set(), changed: 0, keys: 0, typed: 0, auto: 0 };
 
   const WAIT_LINES = ['compiling...', 'bypassing firewall...', 'decrypting payload...', 'rerouting through proxy...', 'escalating privileges...', 'injecting packets...', 'cracking hashes...'];
 
@@ -200,6 +203,28 @@
     if (!shown && !typing) showWait();
   }
 
+  // ---- autopilot -----------------------------------------------------------
+  // With Auto on, the page types by itself: about AUTO_RATE keypresses a second,
+  // each worth what a real one is at the chosen speed. It goes by the time
+  // that has passed, so a background tab (whose timers the browser slows down)
+  // catches up when it's looked at again, up to a couple of seconds' worth.
+  const AUTO_RATE = 15;
+  let autoLast = 0, autoCarry = 0, autoWaitAt = 0;
+  setInterval(() => {
+    const now = performance.now();
+    const dt = autoLast ? Math.min(2000, now - autoLast) : 0;
+    autoLast = now;
+    if (!settings.auto || state !== 'live' || blocked) { autoCarry = 0; return; }
+    autoCarry += (dt / 1000) * AUTO_RATE;
+    const presses = Math.floor(autoCarry);
+    if (!presses) return;
+    autoCarry -= presses;
+    const n = settings.speed;
+    const shown = reveal(n * presses, Math.max(2, Math.round(n * 1.5)) * presses);
+    stats.auto += shown;
+    if (!shown && !typing && now - autoWaitAt > 600) { autoWaitAt = now; showWait(); }
+  }, 50);
+
   // ---- Claude is waiting for you -------------------------------------------
   let blocked = false;
   const alertEl = $('alert');
@@ -239,7 +264,7 @@
     if (blocked) { blocked = false; alertEl.classList.add('hidden'); document.title = 'Hacker Mode'; }
     if (finishTimer) { clearInterval(finishTimer); finishTimer = null; }
     code = []; filler = []; typing = null;
-    stats.files = new Set(); stats.changed = 0; stats.keys = 0; stats.typed = 0;
+    stats.files = new Set(); stats.changed = 0; stats.keys = 0; stats.typed = 0; stats.auto = 0;
     setTabs();
     instantLine('', '');
     instantLine('[ incoming transmission... ]', 'sys');
@@ -278,7 +303,9 @@
     let sub;
     if (kind === 'done') {
       sub = noEdits ? 'NO CHANGES' : `${stats.files.size} file${stats.files.size === 1 ? '' : 's'} breached · ${stats.changed} line${stats.changed === 1 ? '' : 's'} changed`;
-      sub += `\n${stats.keys} keystrokes · ${stats.typed.toLocaleString()} characters typed by you`;
+      sub += stats.keys || !stats.auto
+        ? `\n${stats.keys} keystrokes · ${stats.typed.toLocaleString()} characters typed by you`
+        : `\n${stats.auto.toLocaleString()} characters typed on autopilot`;
     } else {
       sub = kind === 'aborted' ? 'operation cancelled by operator' : 'uplink to Claude dropped';
     }
@@ -416,9 +443,9 @@
   // ---- boot ----------------------------------------------------------------
   applySettings();
   setFocused();
-  instantLine('HACKER MODE v0.4.6', 'sys');
+  instantLine('HACKER MODE v0.4.7', 'sys');
   instantLine('// local uplink on this machine only. nothing leaves it, nothing is saved.', 'comment');
-  instantLine('> uplink idle. send Claude Code a prompt, then type.', 'wait');
+  instantLine(settings.auto ? '> uplink idle. autopilot engaged. send Claude Code a prompt.' : '> uplink idle. send Claude Code a prompt, then type.', 'wait');
   newLine('');
   connect();
 })();

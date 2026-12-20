@@ -2,7 +2,7 @@
 
 Hack in to the mainframe while Claude works. 
 
-Version 0.4.6, a test build.
+Version 0.4.7, a test build.
 
 ## Install
 
@@ -37,11 +37,13 @@ Your choice is remembered between sessions: once it's off, new sessions start wi
 
 Send Claude a prompt, click the Hacker Mode page, and type. Any keys will do.
 
+Or switch on **Auto** in the menu at the top of the page: the page types by itself while Claude works, so you can stay in the chat and watch the code come out as Claude writes it. Your keys still add to it. Auto is remembered in that browser.
+
 - Before any edit lands, the page types Claude's reply as code comments, and tool calls as terminal lines.
 - When Claude edits a file, the page replays the whole updated file: unchanged lines zip past, new and changed lines come out a few characters per keypress.
 - When Claude stops to wait for you (a permission prompt, a question, or a plan to approve), the page stops and shows ACCESS DENIED, INPUT REQUIRED or AUTHORIZATION REQUIRED. Answer Claude in Claude Code and the screen clears by itself once Claude moves on: when the step you allowed finishes, so after a long command it stays up until the command ends. Hacker Mode never answers prompts for you.
 - When Claude finishes, the page types out whatever you haven't reached and flashes ACCESS GRANTED. Pressing Esc in Claude Code shows ABORTED.
-- The menu at the top of the page (hover over it) has five themes (Classic CLI, the default, plus Matrix, Realistic, Dark and Light), speed (Fast by default), sound (off by default) and an effects switch.
+- The menu at the top of the page (hover over it) has five themes (Classic CLI, the default, plus Matrix, Realistic, Dark and Light), speed (Fast by default, and also how fast Auto types), Auto (off by default), sound (off by default) and an effects switch.
 
 The page only shows code. Nothing you type there reaches Claude Code or changes a file.
 

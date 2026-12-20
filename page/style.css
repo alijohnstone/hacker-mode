@@ -53,7 +53,7 @@ body {
   border: 2px solid var(--accent); padding: 18px 36px; background: var(--bg); color: var(--accent);
   letter-spacing: .3em; font-weight: 700; animation: blink 1.4s steps(1) infinite;
 }
-body.focused #focus { display: none; }
+body.focused #focus, body.auto #focus { display: none; }
 #banner .box {
   text-align: center; border: 3px solid var(--accent); padding: 28px 56px; background: var(--bg); color: var(--accent);
   box-shadow: 0 0 40px var(--accent);
