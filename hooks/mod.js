@@ -1,6 +1,6 @@
 // Hacker Mode's part inside Claude Code.
 //
-// Hacker Mode itself plays on a local browser page (http://localhost:4747), fed
+// Hacker Mode itself plays on a local browser page (http://localhost:1337), fed
 // by the plugin's hooks. This small mod adds two things:
 //
 // - In the Claude desktop app, the page opens by itself in the Browser pane
@@ -24,7 +24,7 @@ const isLinkShown = atom({ plugin: 'hacker-mode', key: 'isLinkShown' }, false);
 
 let enabled = true;
 let settingsPath = null;
-let port = 4747;
+let port = 1337;
 let surface = null; // 'desktop', 'terminal', 'vscode' or 'mobile'
 
 const BROWSER = 'Claude_Browser'; // the desktop app's Browser pane

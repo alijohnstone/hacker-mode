@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { VERSION, isOlder } = require('./version');
 
-const PORT = Number(process.env.HACKER_MODE_PORT) || 4747;
+const PORT = Number(process.env.HACKER_MODE_PORT) || 1337;
 const HOST = '127.0.0.1';
 const PAGE_DIR = path.join(__dirname, '..', 'page');
 const MAX_BODY = 6 * 1024 * 1024;
