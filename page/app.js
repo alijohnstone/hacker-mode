@@ -26,7 +26,7 @@
     $('effects').checked = settings.effects;
     rain.toggle();
   }
-  // After any change, hand the keyboard straight back to the page, so mashing
+  // After any change, hand the keyboard straight back to the page, so typing
   // never changes a setting.
   const giveBack = (e) => { e.target.blur(); window.focus(); };
   $('theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); applySettings(); giveBack(e); });
@@ -173,7 +173,7 @@
     return shown;
   }
 
-  // One waiting line that cycles in place, so mashing ahead of Claude doesn't fill the screen.
+  // One waiting line that cycles in place, so typing ahead of Claude doesn't fill the screen.
   let waitIdx = 0;
   function showWait() {
     if (waitShown && (cur.dataset.raw.match(/\.+$/) || [''])[0].length < 8) { typeInto('.'); scrollDown(); return; }
@@ -364,7 +364,7 @@
   addEventListener('keydown', (e) => {
     if (isControl(e.target)) {
       // Only the keys that work a menu or checkbox reach it; anything else is
-      // mashing, so the control lets go and the key goes to the page.
+      // typing, so the control lets go and the key goes to the page.
       if (['Tab', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(e.key)) return;
       e.target.blur();
     }
@@ -416,9 +416,9 @@
   // ---- boot ----------------------------------------------------------------
   applySettings();
   setFocused();
-  instantLine('HACKER MODE v0.4.4', 'sys');
+  instantLine('HACKER MODE v0.4.5', 'sys');
   instantLine('// local uplink on this machine only. nothing leaves it, nothing is saved.', 'comment');
-  instantLine('> awaiting transmission. prompt Claude Code, then mash any keys here.', 'wait');
+  instantLine('> uplink idle. send Claude Code a prompt, then type.', 'wait');
   newLine('');
   connect();
 })();

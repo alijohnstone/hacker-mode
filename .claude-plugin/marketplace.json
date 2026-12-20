@@ -8,7 +8,7 @@
     {
       "name": "hacker-mode",
       "source": "./",
-      "description": "Mash your keyboard while Claude works; Hacker Mode types out the real code Claude just wrote."
+      "description": "A covert terminal for Claude Code. Type while Claude works, and the code it just wrote comes out a few characters per keystroke."
     }
   ]
 }

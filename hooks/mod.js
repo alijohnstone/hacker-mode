@@ -103,33 +103,57 @@ async function paneTool($, tool, args) {
   }
 }
 
-// Opens the page in the desktop app's Browser pane. Resolves 'opened',
-// 'already' (a Hacker Mode tab is already there) or 'failed'.
+// What the pane's tabs_context says: the Hacker Mode tab, if any, and whether
+// the pane is showing. Its text holds JSON ({ browserOpen, tabs: [{ tabId,
+// origin, isActive }] }) and ends by saying if the pane is displayed or hidden.
+function readTabs(text) {
+  let tabId = null;
+  try {
+    const json = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    const tab = (json.tabs || []).find((t) => /^https?:\/\/(localhost|127\.0\.0\.1):(\d+)/.test(String(t.origin || t.url || '')) &&
+      String(t.origin || t.url).includes(':' + port));
+    if (tab) tabId = tab.tabId;
+  } catch { /* not JSON: fall back to the text */ }
+  const found = tabId != null || text.includes('localhost:' + port) || text.includes('127.0.0.1:' + port);
+  const isShowing = !/\b(hidden|not open|not displayed|isn't open|is closed)\b/i.test(text) && /\bdisplayed\b/i.test(text);
+  return { found, tabId, isShowing };
+}
+
+// Opens the page in the desktop app's Browser pane, or brings its tab to the
+// front if one is open. A plugin can't make the pane itself appear; that's the
+// person's choice. Resolves { result: 'opened' | 'already' | 'failed', isShowing }.
 async function openInPane($) {
   try {
-    try {
-      const tabs = await paneTool($, 'tabs_context', {});
-      if (tabs.includes('localhost:' + port) || tabs.includes('127.0.0.1:' + port)) return 'already';
-    } catch { /* can't list tabs: open one */ }
+    let tabs = { found: false, tabId: null, isShowing: false };
+    try { tabs = readTabs(await paneTool($, 'tabs_context', {})); } catch { /* can't list tabs: open one */ }
+    if (tabs.found) {
+      if (tabs.tabId != null) { try { await paneTool($, 'tabs_select', { tabId: tabs.tabId }); } catch { /* leave it */ } }
+      return { result: 'already', isShowing: tabs.isShowing };
+    }
     await paneTool($, 'preview_start', { url: page() });
-    return 'opened';
+    let isShowing = false;
+    try { isShowing = readTabs(await paneTool($, 'tabs_context', {})).isShowing; } catch { /* unknown */ }
+    return { result: 'opened', isShowing };
   } catch (e) {
     lastFailure = String((e && e.message) || e).slice(0, 160);
-    return 'failed';
+    return { result: 'failed', isShowing: false };
   }
 }
+
+const SHOW_HINT = 'Hacker Mode is open in the Browser pane. Press Cmd+Shift+B to show it.';
 
 async function autoOpen($) {
   if (!enabled || surface !== 'desktop') return;
   if (!(await waitForServer($))) return;
-  await openInPane($);
+  const r = await openInPane($);
+  if (r.result !== 'failed' && !r.isShowing) $.ui.toast(SHOW_HINT);
 }
 
 async function pressOpen($) {
   await waitForServer($);
   const r = await openInPane($);
-  if (r === 'failed') $.ui.toast("Couldn't open the Browser pane" + (lastFailure ? ' (' + lastFailure + ')' : '') + '. Press Cmd+Shift+B and go to ' + page());
-  else if (r === 'already') $.ui.toast('Hacker Mode is already open in the Browser pane (Cmd+Shift+B shows it).');
+  if (r.result === 'failed') $.ui.toast("Couldn't open the Browser pane" + (lastFailure ? ' (' + lastFailure + ')' : '') + '. Press Cmd+Shift+B and go to ' + page());
+  else if (!r.isShowing) $.ui.toast(SHOW_HINT);
 }
 
 async function hideLink($) {
