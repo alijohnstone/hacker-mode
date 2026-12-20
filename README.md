@@ -14,7 +14,7 @@ claude plugin install hacker-mode --marketplace alijohnstone/hacker-mode
 
 Or inside a Claude Code session: `/plugin install alijohnstone/hacker-mode`
 
-It needs Node.js 18 or later (`node --version`; `brew install node` if it's missing).
+It works on macOS and Linux, not on Windows. It needs Node.js 18 or later (`node --version`; `brew install node` if it's missing).
 
 Then start a new Claude Code session. Hacker Mode is on from the start.
 
@@ -39,7 +39,7 @@ Send Claude a prompt, click the Hacker Mode page, and mash any keys.
 
 - Before any edit lands, the page types Claude's reply as code comments, and tool calls as terminal lines.
 - When Claude edits a file, the page replays the whole updated file: unchanged lines zip past, new and changed lines come out a few characters per keypress.
-- When Claude stops to wait for you (a permission prompt, a question, or a plan to approve), the page stops and shows ACCESS DENIED, INPUT REQUIRED or AUTHORIZATION REQUIRED. Answer Claude in Claude Code and the screen clears by itself. Hacker Mode never answers prompts for you.
+- When Claude stops to wait for you (a permission prompt, a question, or a plan to approve), the page stops and shows ACCESS DENIED, INPUT REQUIRED or AUTHORIZATION REQUIRED. Answer Claude in Claude Code and the screen clears by itself once Claude moves on: when the step you allowed finishes, so after a long command it stays up until the command ends. Hacker Mode never answers prompts for you.
 - When Claude finishes, the page types out whatever you haven't reached and flashes ACCESS GRANTED. Pressing Esc in Claude Code shows ABORTED.
 - The menu at the top of the page (hover over it) has five themes (Matrix, the default, plus Classic CLI, Realistic, Dark and Light), speed (Fast by default), sound (off by default) and an effects switch.
 
@@ -64,12 +64,13 @@ pkill -f 'hacker-mode/.*scripts/server.js'
 
 ## Troubleshooting
 
-- **There's no Open Hacker Mode link.** It shows when a session starts, unless Hacker Mode is off or you pressed Hide. `/hacker-mode status` brings it back. If `/hacker-mode` doesn't exist either, the plugin's code part didn't load: check `claude plugin list`.
+- **Nothing opens by itself, and there's no row above the prompt or `/hacker-mode`.** Those come from the plugin's code part, which needs a Claude Code feature that is still being switched on for people gradually. Without it, Hacker Mode itself still works: open http://localhost:4747 yourself (in the desktop app, in the Browser pane with Cmd+Shift+B), send a prompt and mash keys. To switch it off without `/hacker-mode`, disable the plugin in `/plugin`.
+- **There's no row above the prompt, but `/hacker-mode` exists.** You pressed Hide, or Hacker Mode is off. `/hacker-mode status` brings the row back.
 - **The page didn't open in the Browser pane.** Press **Open beside chat** above the prompt. If it says it couldn't open the pane, press Cmd+Shift+B and go to http://localhost:4747 there. (The plain link in the row opens wherever the desktop app sends links, which may be your usual browser.)
 - **The page says offline.** Check `/hacker-mode status`, then send a prompt; the first hook starts the server.
 - **Nothing happens when I type.** Click the page first: a browser tab only gets keys while it has focus.
 - **The page looks out of date after an update.** Start a new Claude Code session, or send a prompt in one: Hacker Mode replaces a page server left over from an older version, and open pages reload by themselves. If you're updating from 0.3.2 or earlier, reload the page once yourself.
-- **ACCESS DENIED stays up after I answered.** It clears on Claude's next step, or when Claude finishes.
+- **ACCESS DENIED stays up after I answered.** It clears when the step you allowed finishes, or when Claude finishes. A long command keeps it up until the command ends.
 - **Port 4747 is taken.** Set another port before starting Claude Code, for example `export HACKER_MODE_PORT=4848`, then open http://localhost:4848.
 - **The page never connects.** Hacker Mode needs Node.js on your PATH (`node --version`). If it's missing, install it (`brew install node`) and start a new session.
 
