@@ -3,16 +3,20 @@
 // Hacker Mode itself plays on a local browser page (http://localhost:4747), fed
 // by the plugin's hooks. This small mod adds two things:
 //
-// - A row above the prompt with a one-click "Open Hacker Mode" link, shown when
-//   a session starts with Hacker Mode on. Claude Code can't open the desktop
-//   app's Browser pane for a plugin, so the link is the next best thing: in the
-//   desktop app, a clicked link can open in the Browser pane beside the chat.
-//   The row stays until you press Hide (or turn Hacker Mode off).
+// - In the Claude desktop app, the page opens by itself in the Browser pane
+//   beside the chat when a session starts, through the pane's own tools
+//   (the Claude_Browser server). If a Hacker Mode tab is already open there,
+//   it doesn't open another.
+// - A row above the prompt, shown when a session starts with Hacker Mode on:
+//   an "Open beside chat" button in the desktop app (it opens the page in the
+//   Browser pane), and a plain link everywhere else. The row stays until you
+//   press Hide (or turn Hacker Mode off).
 // - The /hacker-mode command, which turns it on or off. The choice is saved in
 //   the plugin's own data folder, so it lasts between sessions.
 //
-// It saves only one setting, on or off. Its only network request is telling
-// the local page server (127.0.0.1) to stop when you turn Hacker Mode off.
+// It saves only one setting, on or off. Its only network requests go to the
+// local page server on 127.0.0.1: checking it's up before opening the page,
+// and telling it to stop when you turn Hacker Mode off.
 
 import { atom, read, update } from 'claude-code';
 
@@ -21,6 +25,9 @@ const isLinkShown = atom({ plugin: 'hacker-mode', key: 'isLinkShown' }, false);
 let enabled = true;
 let settingsPath = null;
 let port = 4747;
+let surface = null; // 'desktop', 'terminal', 'vscode' or 'mobile'
+
+const BROWSER = 'Claude_Browser'; // the desktop app's Browser pane
 
 const page = () => 'http://localhost:' + port;
 const server = () => 'http://127.0.0.1:' + port;
@@ -55,6 +62,56 @@ async function stopPageServer($) {
   } catch { /* not running */ }
 }
 
+async function isServerUp($) {
+  try {
+    const res = await $.http.fetch(server() + '/health', { timeoutMs: 500 });
+    return res.ok && JSON.parse(res.text).app === 'hacker-mode';
+  } catch {
+    return false;
+  }
+}
+
+// The hooks start the page server as the session starts; give it a moment.
+async function waitForServer($) {
+  for (let i = 0; i < 10; i++) {
+    if (await isServerUp($)) return true;
+    await $.clock.sleep(300);
+  }
+  return false;
+}
+
+const textOf = (result) => (result && Array.isArray(result.content) ? result.content.map((b) => (b && b.text) || '').join('\n') : '');
+
+// Opens the page in the desktop app's Browser pane. Resolves 'opened',
+// 'already' (a Hacker Mode tab is already there) or 'failed'.
+async function openInPane($) {
+  try {
+    const c = await $.mcp.connect(BROWSER);
+    if (!c.isConnected) return 'failed';
+    try {
+      const tabs = textOf(await $.mcp.call(c.server, 'tabs_context', {}));
+      if (tabs.includes('localhost:' + port) || tabs.includes('127.0.0.1:' + port)) return 'already';
+    } catch { /* can't list tabs: open one */ }
+    const r = await $.mcp.call(c.server, 'preview_start', { url: page() });
+    return r && !r.isError ? 'opened' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
+async function autoOpen($) {
+  if (!enabled || surface !== 'desktop') return;
+  if (!(await waitForServer($))) return;
+  await openInPane($);
+}
+
+async function pressOpen($) {
+  await waitForServer($);
+  const r = await openInPane($);
+  if (r === 'failed') $.ui.toast("Couldn't open the Browser pane. Press Cmd+Shift+B and go to " + page());
+  else if (r === 'already') $.ui.toast('Hacker Mode is already open in the Browser pane (Cmd+Shift+B shows it).');
+}
+
 async function hideLink($) {
   await update($, isLinkShown, () => false);
 }
@@ -63,7 +120,7 @@ async function showLink($) {
   await update($, isLinkShown, () => true);
 }
 
-const OPEN_HINT = () => 'Open ' + page() + ' to play. In the Claude desktop app, click the link above the prompt and it can open in the Browser pane beside your chat (or open the pane with Cmd+Shift+B and go there). It starts with your next prompt.';
+const OPEN_HINT = () => 'Open ' + page() + ' to play. In the Claude desktop app it opens in the Browser pane beside your chat (Open beside chat, above the prompt, opens it again). It starts with your next prompt.';
 
 export function register(on) {
   on('session.start', async ($, e, next) => {
@@ -71,14 +128,25 @@ export function register(on) {
     try {
       await $.command.register({ name: 'hacker-mode', description: 'Hacker Mode: turn it on or off, or get the page link', argumentHint: '[on|off|status]' });
     } catch { /* name taken */ }
+    surface = e.surface || null;
     const result = await next(e);
-    if (enabled) await showLink($);
+    if (enabled) {
+      await showLink($);
+      $.clock.after(0, () => autoOpen($)); // in the background: never holds up the session
+    }
     return result;
   });
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!enabled || e.props.hasSurvey || !(await read($, isLinkShown))) return next(e);
     const { Box, Text, Link, Button } = $.ui.resolve(e);
+    if (e.surface === 'desktop') {
+      return h(Box, { gap: 'sm' },
+        h(Text, null, 'Hacker Mode is on', h(Text, { dimColor: true }, '  ', h(Link, { href: page() }, page()))),
+        h(Button, { key: 'open', label: 'Open beside chat', onPress: () => pressOpen($) }),
+        h(Button, { key: 'hide', label: 'Hide', onPress: () => hideLink($) }),
+      );
+    }
     return h(Box, { gap: 'sm' },
       h(Text, null, 'Hacker Mode is on: ', h(Link, { href: page() }, 'Open Hacker Mode'), h(Text, { dimColor: true }, '  ' + page())),
       h(Button, { key: 'hide', label: 'Hide', onPress: () => hideLink($) }),
@@ -101,6 +169,7 @@ export function register(on) {
       enabled = true;
       await saveSettings($);
       await showLink($);
+      $.clock.after(0, () => autoOpen($));
       text = 'Hacker Mode is on. ' + OPEN_HINT();
     } else {
       text = 'Use /hacker-mode on, off or status.';

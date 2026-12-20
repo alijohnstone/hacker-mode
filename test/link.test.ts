@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const ROW = {
   plugin: 'hacker-mode',
@@ -8,8 +8,18 @@ const ROW = {
 
 // Stand in for the engine: no saved setting unless given, a page server with
 // `clients` pages open, and a record of what was saved.
-function engine(on: any, opts: { clients?: number; saved?: string; port?: string } = {}) {
+function engine(on: any, opts: { clients?: number; saved?: string; port?: string; tabs?: string; noPane?: boolean } = {}) {
   const writes: string[] = []
+  const pane: { tool: string; args: any }[] = []
+  const toasts: string[] = []
+  const clock = mock.clock(on)
+  on('mcp.connect', () => ({ value: opts.noPane ? { isConnected: false, reason: 'not-found', message: 'no such server' } : { isConnected: true, server: 'Claude_Browser' } }))
+  on('mcp.call', (_: any, e: any) => {
+    pane.push({ tool: e.tool, args: e.args })
+    const text = e.tool === 'tabs_context' ? (opts.tabs ?? 'Tabs: none. The Browser pane is displayed.') : 'Opened tab 7'
+    return { value: { content: [{ type: 'text', text }], isError: false } }
+  })
+  on('ui.toast', (_: any, e: any) => { toasts.push(String(e.text ?? e)); return { value: {} } })
   const clients = opts.clients ?? 0
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data', ...(opts.port ? { HACKER_MODE_PORT: opts.port } : {}) } }))
   on('fs.read', () => (opts.saved != null ? { value: opts.saved } : { deny: 'missing' }))
@@ -17,7 +27,7 @@ function engine(on: any, opts: { clients?: number; saved?: string; port?: string
   on('command.register', () => ({ value: { command: 'hacker-mode' } }))
   on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ app: 'hacker-mode', clients }) } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
-  return { writes }
+  return { writes, pane, toasts, clock }
 }
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -79,5 +89,62 @@ test('/hacker-mode switches off and on, saving the choice', async ($, on) => {
   expect(eng.writes.at(-1)).toBe('{"enabled":true}\n')
   ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
   expect(await ui.find({ type: 'Link' })).toBeDefined()
+  await ui.unmount()
+})
+
+const opened = (pane: { tool: string; args: any }[]) => pane.filter((c) => c.tool === 'preview_start').map((c) => c.args.url)
+
+test('in the desktop app, the page opens in the Browser pane by itself', async ($, on) => {
+  const eng = engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  expect(opened(eng.pane)).toEqual(['http://localhost:4747'])
+})
+
+test('it opens on HACKER_MODE_PORT', async ($, on) => {
+  const eng = engine(on, { port: '4848' })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  expect(opened(eng.pane)).toEqual(['http://localhost:4848'])
+})
+
+test('no second tab when Hacker Mode is already open in the pane', async ($, on) => {
+  const eng = engine(on, { tabs: 'Tab 3: HACKER MODE http://localhost:4747/ (active)' })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  expect(opened(eng.pane)).toEqual([])
+})
+
+test('the terminal opens nothing by itself', async ($, on) => {
+  const eng = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await eng.clock.advance(0)
+  expect(eng.pane).toEqual([])
+})
+
+test('nothing opens when Hacker Mode is off', async ($, on) => {
+  const eng = engine(on, { saved: '{"enabled":false}\n' })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  expect(eng.pane).toEqual([])
+})
+
+test('Open beside chat opens no second tab when one is already there', async ($, on) => {
+  const eng = engine(on, { tabs: 'Tab 3: http://localhost:4747/' })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
+  await ui.press({ key: 'open' })
+  expect(eng.toasts.join(' ')).toMatch(/already open/)
+  await ui.unmount()
+})
+
+test('without a Browser pane, Open beside chat says what to do', async ($, on) => {
+  const eng = engine(on, { noPane: true })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
+  await ui.press({ key: 'open' })
+  expect(eng.toasts.join(' ')).toMatch(/Cmd\+Shift\+B/)
   await ui.unmount()
 })
