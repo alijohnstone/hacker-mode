@@ -149,14 +149,40 @@ test('nothing opens when Hacker Mode is off', async ($, on) => {
   expect(eng.pane).toEqual([])
 })
 
-test('Open beside chat opens no second tab when one is already there', async ($, on) => {
-  const eng = engine(on, { tabs: 'Tab 3: http://localhost:1337/' })
+const TABS = (pane: string) => JSON.stringify({ browserOpen: true, tabs: [
+  { tabId: 'seed', origin: 'https://example.com', isActive: true },
+  { tabId: 't9', origin: 'http://localhost:1337', isActive: false },
+] }) + '\nThe Browser pane is ' + pane + '.'
+
+test('Open beside chat brings the existing Hacker Mode tab to the front', async ($, on) => {
+  const eng = engine(on, { tabs: TABS('displayed') })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await eng.clock.advance(0)
   const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
   await ui.press({ key: 'open' })
-  expect(eng.toasts.join(' ')).toMatch(/already open/)
+  expect(opened(eng.pane)).toEqual([])
+  expect(eng.pane.filter((c) => c.tool === 'tabs_select').map((c) => c.args.tabId)).toContain('t9')
+  expect(eng.toasts).toEqual([])
   await ui.unmount()
+})
+
+test('when the pane is hidden, it says how to show it', async ($, on) => {
+  const eng = engine(on, { tabs: TABS('hidden') })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  expect(eng.toasts.join(' ')).toMatch(/Press Cmd\+Shift\+B to show it/)
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
+  await ui.press({ key: 'open' })
+  expect(eng.toasts.length).toBe(2)
+  await ui.unmount()
+})
+
+test('a newly opened tab in a showing pane needs no message', async ($, on) => {
+  const eng = engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  expect(opened(eng.pane)).toEqual(['http://localhost:1337'])
+  expect(eng.toasts).toEqual([])
 })
 
 test('without a Browser pane, Open beside chat says what to do', async ($, on) => {
