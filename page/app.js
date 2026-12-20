@@ -416,7 +416,7 @@
   // ---- boot ----------------------------------------------------------------
   applySettings();
   setFocused();
-  instantLine('HACKER MODE v0.4.2', 'sys');
+  instantLine('HACKER MODE v0.4.3', 'sys');
   instantLine('// local uplink on this machine only. nothing leaves it, nothing is saved.', 'comment');
   instantLine('> awaiting transmission. prompt Claude Code, then mash any keys here.', 'wait');
   newLine('');

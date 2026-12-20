@@ -8,15 +8,26 @@ const ROW = {
 
 // Stand in for the engine: no saved setting unless given, a page server with
 // `clients` pages open, and a record of what was saved.
-function engine(on: any, opts: { clients?: number; saved?: string; port?: string; tabs?: string; noPane?: boolean } = {}) {
+function engine(on: any, opts: { clients?: number; saved?: string; port?: string; tabs?: string; noPane?: boolean; mcpOnly?: boolean } = {}) {
   const writes: string[] = []
   const pane: { tool: string; args: any }[] = []
   const toasts: string[] = []
   const clock = mock.clock(on)
   on('mcp.connect', () => ({ value: opts.noPane ? { isConnected: false, reason: 'not-found', message: 'no such server' } : { isConnected: true, server: 'Claude_Browser' } }))
+  const answer = (tool: string) => (tool === 'tabs_context' ? (opts.tabs ?? 'Tabs: none. The Browser pane is displayed.') : 'Opened tab 7')
+  const via: string[] = []
+  // The desktop app gives the session the pane's tools as mcp__Claude_Browser__*.
+  on('tool.call', (_: any, e: any) => {
+    const m = /^mcp__Claude_Browser__(.+)$/.exec(e.tool)
+    if (!m || opts.noPane || opts.mcpOnly) return { deny: 'No tool named ' + e.tool }
+    const { tool, ...args } = e
+    pane.push({ tool: m[1], args }); via.push('tool')
+    return { result: {}, text: answer(m[1]) }
+  })
   on('mcp.call', (_: any, e: any) => {
+    via.push('mcp')
     pane.push({ tool: e.tool, args: e.args })
-    const text = e.tool === 'tabs_context' ? (opts.tabs ?? 'Tabs: none. The Browser pane is displayed.') : 'Opened tab 7'
+    const text = answer(e.tool)
     return { value: { content: [{ type: 'text', text }], isError: false } }
   })
   on('ui.toast', (_: any, e: any) => { toasts.push(String(e.text ?? e)); return { value: {} } })
@@ -27,7 +38,7 @@ function engine(on: any, opts: { clients?: number; saved?: string; port?: string
   on('command.register', () => ({ value: { command: 'hacker-mode' } }))
   on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ app: 'hacker-mode', clients }) } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
-  return { writes, pane, toasts, clock }
+  return { writes, pane, toasts, clock, via }
 }
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -99,6 +110,15 @@ test('in the desktop app, the page opens in the Browser pane by itself', async (
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await eng.clock.advance(0)
   expect(opened(eng.pane)).toEqual(['http://localhost:4747'])
+  expect(eng.via.every((v) => v === 'tool')).toBe(true)
+})
+
+test('without the pane tools in the session, it falls back to MCP', async ($, on) => {
+  const eng = engine(on, { mcpOnly: true })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await eng.clock.advance(0)
+  expect(opened(eng.pane)).toEqual(['http://localhost:4747'])
+  expect(eng.via).toContain('mcp')
 })
 
 test('it opens on HACKER_MODE_PORT', async ($, on) => {
@@ -146,5 +166,6 @@ test('without a Browser pane, Open beside chat says what to do', async ($, on) =
   const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
   await ui.press({ key: 'open' })
   expect(eng.toasts.join(' ')).toMatch(/Cmd\+Shift\+B/)
+  expect(eng.toasts.join(' ')).toMatch(/No tool named mcp__Claude_Browser__preview_start/)
   await ui.unmount()
 })

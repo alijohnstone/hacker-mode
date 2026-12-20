@@ -5,7 +5,7 @@
 //
 // - In the Claude desktop app, the page opens by itself in the Browser pane
 //   beside the chat when a session starts, through the pane's own tools
-//   (the Claude_Browser server). If a Hacker Mode tab is already open there,
+//   (mcp__Claude_Browser__*, run as Claude's own tool calls are). If a Hacker Mode tab is already open there,
 //   it doesn't open another.
 // - A row above the prompt, shown when a session starts with Hacker Mode on:
 //   an "Open beside chat" button in the desktop app (it opens the page in the
@@ -82,19 +82,39 @@ async function waitForServer($) {
 
 const textOf = (result) => (result && Array.isArray(result.content) ? result.content.map((b) => (b && b.text) || '').join('\n') : '');
 
+let lastFailure = ''; // why the pane couldn't be reached, for the toast
+
+// Runs one of the Browser pane's tools. First the way Claude's own calls run
+// (the desktop app gives Claude these tools as mcp__Claude_Browser__*), then,
+// if the session has no such tool, through the plugin's MCP access.
+async function paneTool($, tool, args) {
+  try {
+    const r = await $.tool.call({ tool: 'mcp__' + BROWSER + '__' + tool, ...args });
+    if (r && r.deny) throw new Error(r.deny);
+    if (r && r.isError) throw new Error(r.text || 'the tool reported an error');
+    return (r && r.text) || '';
+  } catch (first) {
+    let c;
+    try { c = await $.mcp.connect(BROWSER); } catch (e) { throw first; }
+    if (!c || !c.isConnected) throw first;
+    const r = await $.mcp.call(c.server, tool, args);
+    if (!r || r.isError) throw new Error(textOf(r) || 'the tool reported an error');
+    return textOf(r);
+  }
+}
+
 // Opens the page in the desktop app's Browser pane. Resolves 'opened',
 // 'already' (a Hacker Mode tab is already there) or 'failed'.
 async function openInPane($) {
   try {
-    const c = await $.mcp.connect(BROWSER);
-    if (!c.isConnected) return 'failed';
     try {
-      const tabs = textOf(await $.mcp.call(c.server, 'tabs_context', {}));
+      const tabs = await paneTool($, 'tabs_context', {});
       if (tabs.includes('localhost:' + port) || tabs.includes('127.0.0.1:' + port)) return 'already';
     } catch { /* can't list tabs: open one */ }
-    const r = await $.mcp.call(c.server, 'preview_start', { url: page() });
-    return r && !r.isError ? 'opened' : 'failed';
-  } catch {
+    await paneTool($, 'preview_start', { url: page() });
+    return 'opened';
+  } catch (e) {
+    lastFailure = String((e && e.message) || e).slice(0, 160);
     return 'failed';
   }
 }
@@ -108,7 +128,7 @@ async function autoOpen($) {
 async function pressOpen($) {
   await waitForServer($);
   const r = await openInPane($);
-  if (r === 'failed') $.ui.toast("Couldn't open the Browser pane. Press Cmd+Shift+B and go to " + page());
+  if (r === 'failed') $.ui.toast("Couldn't open the Browser pane" + (lastFailure ? ' (' + lastFailure + ')' : '') + '. Press Cmd+Shift+B and go to ' + page());
   else if (r === 'already') $.ui.toast('Hacker Mode is already open in the Browser pane (Cmd+Shift+B shows it).');
 }
 
