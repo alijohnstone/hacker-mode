@@ -13,7 +13,7 @@
 
   // ---- settings ------------------------------------------------------------
   const SETTINGS_KEY = 'hacker-mode-settings';
-  const settings = Object.assign({ theme: 'cli', speed: 4, sound: false, effects: true },
+  const settings = Object.assign({ theme: 'matrix', speed: 8, sound: false, effects: true },
     (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } })());
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ } }
   function applySettings() {
@@ -30,7 +30,7 @@
   // never changes a setting.
   const giveBack = (e) => { e.target.blur(); window.focus(); };
   $('theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); applySettings(); giveBack(e); });
-  $('speed').addEventListener('change', (e) => { settings.speed = Number(e.target.value) || 4; saveSettings(); giveBack(e); });
+  $('speed').addEventListener('change', (e) => { settings.speed = Number(e.target.value) || 8; saveSettings(); giveBack(e); });
   $('sound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); giveBack(e); });
   $('effects').addEventListener('change', (e) => { settings.effects = e.target.checked; saveSettings(); applySettings(); giveBack(e); });
 
@@ -416,7 +416,7 @@
   // ---- boot ----------------------------------------------------------------
   applySettings();
   setFocused();
-  instantLine('HACKER MODE v0.4.1', 'sys');
+  instantLine('HACKER MODE v0.4.2', 'sys');
   instantLine('// local uplink on this machine only. nothing leaves it, nothing is saved.', 'comment');
   instantLine('> awaiting transmission. prompt Claude Code, then mash any keys here.', 'wait');
   newLine('');
