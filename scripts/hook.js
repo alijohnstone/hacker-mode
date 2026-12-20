@@ -9,6 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { VERSION, isOlder } = require('./version');
 
 const PORT = Number(process.env.HACKER_MODE_PORT) || 4747;
 const HOST = '127.0.0.1';
@@ -152,18 +153,32 @@ function buildPayload(ev) {
   }
 }
 
-function post(body, timeoutMs) {
+// One request to the local server. Resolves { status, text }, or { failed } with
+// 'down' when nothing is listening on the port.
+function request(method, urlPath, body, timeoutMs) {
   return new Promise((resolve) => {
-    const data = Buffer.from(JSON.stringify(body));
+    const data = body ? Buffer.from(JSON.stringify(body)) : null;
     const req = http.request({
-      host: HOST, port: PORT, path: '/event', method: 'POST',
-      headers: { 'content-type': 'application/json', 'content-length': data.length, 'x-hacker-mode': '1' },
+      host: HOST, port: PORT, path: urlPath, method,
+      headers: data ? { 'content-type': 'application/json', 'content-length': data.length, 'x-hacker-mode': '1' } : {},
       timeout: timeoutMs,
-    }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode === 204 ? 'ok' : 'other')); });
-    req.on('timeout', () => { req.destroy(); resolve('timeout'); });
-    req.on('error', (e) => resolve(e && e.code === 'ECONNREFUSED' ? 'down' : 'error'));
-    req.end(data);
+      agent: false, // a fresh connection each time, so a stopped server is seen as down
+    }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { if (text.length < 10000) text += c; });
+      res.on('end', () => resolve({ status: res.statusCode, text }));
+      res.on('error', () => resolve({ failed: 'error' }));
+    });
+    req.on('timeout', () => { resolve({ failed: 'timeout' }); req.destroy(); });
+    req.on('error', (e) => resolve({ failed: e && e.code === 'ECONNREFUSED' ? 'down' : 'error' }));
+    req.end(data || undefined);
   });
+}
+
+async function post(body, timeoutMs) {
+  const r = await request('POST', '/event', body, timeoutMs);
+  return r.failed || (r.status === 204 ? 'ok' : 'other');
 }
 
 function startServer() {
@@ -190,6 +205,27 @@ function pageModeOn() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// After an update, a server from the old version can still be running and would
+// keep serving the old page. Ask it to stop; send() then starts this version's.
+// Anything else on the port, or a server as new as this one, is left alone.
+async function stopOlderServer() {
+  const r = await request('GET', '/health', null, 500);
+  let health;
+  try { health = JSON.parse(r.text); } catch { return; }
+  if (!health || health.app !== 'hacker-mode' || !isOlder(health.version, VERSION)) return;
+  // Hooks run in parallel, so another one may have replaced it by now. Servers
+  // from 0.3.3 on check olderThan and stay up if they aren't older.
+  const quit = await request('POST', '/quit', { olderThan: VERSION }, 500);
+  if (quit.status !== 204) return;
+  const deadline = Date.now() + 1000;
+  while (Date.now() < deadline) {
+    await sleep(60);
+    const now = await request('GET', '/health', null, 300);
+    if (now.failed === 'down') return;
+    try { if (!isOlder(JSON.parse(now.text).version, VERSION)) return; } catch { /* still stopping */ }
+  }
+}
+
 async function send(body, { allowStart, budgetMs }) {
   const deadline = Date.now() + budgetMs;
   let r = await post(body, Math.min(800, budgetMs));
@@ -214,6 +250,7 @@ async function send(body, { allowStart, budgetMs }) {
     const name = ev.hook_event_name;
     // Session end and interrupts have short time budgets and never start the server.
     const quick = name === 'SessionEnd' || name === 'Interrupt';
+    if (name === 'SessionStart' || name === 'UserPromptSubmit') await stopOlderServer();
     // The "Open Hacker Mode" link at session start comes from hooks/mod.js.
     await send(body, { allowStart: !quick, budgetMs: quick ? 700 : 2500 });
   } catch {

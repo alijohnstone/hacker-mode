@@ -2,7 +2,7 @@
 
 Hack in to the mainframe while Claude works. 
 
-Version 0.4.0, a test build.
+Version 0.4.1, a test build.
 
 ## Install
 
@@ -16,7 +16,7 @@ Or inside a Claude Code session: `/plugin install alijohnstone/hacker-mode`
 
 It needs Node.js 18 or later (`node --version`; `brew install node` if it's missing).
 
-Then start a new Claude Code session. Hacker Mode is on from the start, and a row above the prompt says **Hacker Mode is on: Open Hacker Mode**. Click the link. In the Claude desktop app it can open in the Browser pane, so Hacker Mode sits beside your chat on one screen (the first time you click a link, the app asks whether links open there or in your usual browser). The row goes away once the page is open, or when you press Hide.
+Then start a new Claude Code session. Hacker Mode is on from the start, and a row above the prompt says **Hacker Mode is on: Open Hacker Mode**. Click the link. In the Claude desktop app it can open in the Browser pane, so Hacker Mode sits beside your chat on one screen (the first time you click a link, the app asks whether links open there or in your usual browser). The row stays until you press Hide.
 
 Claude Code doesn't let a plugin open the Browser pane by itself, so it's one click rather than none. You can also open http://localhost:4747 yourself, in the Browser pane (Cmd+Shift+B) or any other browser window, for example on a second screen.
 
@@ -26,7 +26,7 @@ Type these at the Claude Code prompt. They run instantly and don't use a turn.
 
 - `/hacker-mode`: switch it on or off
 - `/hacker-mode on` or `/hacker-mode off`: switch it on or off directly
-- `/hacker-mode status`: say whether it's on, and show the Open Hacker Mode link again
+- `/hacker-mode status`: say whether it's on, and show the Open Hacker Mode link again if you hid it
 
 Your choice is remembered between sessions: once it's off, new sessions start with it off and show no link. Uninstalling the plugin switches it off completely and deletes that saved choice. You can also switch the whole plugin off in `/plugin`, under Installed.
 
@@ -56,14 +56,16 @@ The page only shows code. Nothing you type there reaches Claude Code or changes 
 ```bash
 claude plugin uninstall hacker-mode@hacker-mode
 claude plugin marketplace remove hacker-mode
-pkill -f hacker-mode/scripts/server.js
+pkill -f 'hacker-mode/.*scripts/server.js'
 ```
 
 ## Troubleshooting
 
-- **There's no Open Hacker Mode link.** It only shows while no Hacker Mode page is open, and not after you turn Hacker Mode off. `/hacker-mode status` brings it back.
+- **There's no Open Hacker Mode link.** It shows when a session starts, unless Hacker Mode is off or you pressed Hide. `/hacker-mode status` brings it back. If `/hacker-mode` doesn't exist either, the plugin's code part didn't load: check `claude plugin list`.
+- **The link opens my usual browser, not the Browser pane.** That's the Claude desktop app's choice for links, not Hacker Mode's. You can also open the Browser pane (Cmd+Shift+B) and go to http://localhost:4747 there.
 - **The page says offline.** Check `/hacker-mode status`, then send a prompt; the first hook starts the server.
 - **Nothing happens when I type.** Click the page first: a browser tab only gets keys while it has focus.
+- **The page looks out of date after an update.** Start a new Claude Code session, or send a prompt in one: Hacker Mode replaces a page server left over from an older version, and open pages reload by themselves. If you're updating from 0.3.2 or earlier, reload the page once yourself.
 - **ACCESS DENIED stays up after I answered.** It clears on Claude's next step, or when Claude finishes.
 - **Port 4747 is taken.** Set another port before starting Claude Code, for example `export HACKER_MODE_PORT=4848`, then open http://localhost:4848.
 - **The page never connects.** Hacker Mode needs Node.js on your PATH (`node --version`). If it's missing, install it (`brew install node`) and start a new session.
@@ -79,8 +81,19 @@ pkill -f hacker-mode/scripts/server.js
 
 `hooks/hooks.json` runs `scripts/hook.sh` on Claude Code events (session start, your prompt, Claude's streamed text, tool calls, permission prompts, file edits, finish, interrupt, session end). Unless Hacker Mode is switched off, it runs `scripts/hook.js`, which trims each event, reads the edited file, and posts it to `scripts/server.js` on 127.0.0.1. The server diffs each file against its previous version, marks the changed lines, and pushes everything to the page in `page/` over Server-Sent Events. Hooks run in the background and always succeed quietly, so they never slow Claude down or block it.
 
-`hooks/mod.js` is a small Claude Code mod that adds the `/hacker-mode` switch and the Open Hacker Mode link above the prompt. To hide the link once the page is open, it asks the local server (`/health` on 127.0.0.1) every 2 seconds whether a page is connected, and stops asking once one is. Its tests run with `claude plugin test .`.
+`hooks/mod.js` is a small Claude Code mod that adds the `/hacker-mode` switch and the Open Hacker Mode link above the prompt.
+
+After an update, the first hook of a session (or of a prompt) asks any Hacker Mode server already on the port for its version, and asks an older one to stop so this version's starts. It leaves a same-or-newer server, and anything that isn't Hacker Mode, alone.
+
+## Test it
+
+```bash
+node --test test/*.test.js
+claude plugin test .
+```
+
+The first runs the real hook and server on a spare port. The second tests the link and the `/hacker-mode` switch.
 
 ## Publish it (for the author)
 
-This repository is its own marketplace (`.claude-plugin/marketplace.json`), so the one command above installs from it. The repository must be public for other people to install it. Run `claude plugin validate .` before each push, and raise `version` in `.claude-plugin/plugin.json` so people get the update.
+This repository is its own marketplace (`.claude-plugin/marketplace.json`), so the one command above installs from it. The repository must be public for other people to install it. Run the tests and `claude plugin validate .` before each push, and raise `version` in `.claude-plugin/plugin.json` (plus the version shown in `page/app.js` and this README) so people get the update and their running page server is replaced.
