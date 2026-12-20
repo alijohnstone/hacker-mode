@@ -13,7 +13,7 @@
 
   // ---- settings ------------------------------------------------------------
   const SETTINGS_KEY = 'hacker-mode-settings';
-  const settings = Object.assign({ theme: 'matrix', speed: 8, sound: false, effects: true },
+  const settings = Object.assign({ theme: 'cli', speed: 8, sound: false, effects: true },
     (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } })());
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ } }
   function applySettings() {
@@ -416,7 +416,7 @@
   // ---- boot ----------------------------------------------------------------
   applySettings();
   setFocused();
-  instantLine('HACKER MODE v0.4.5', 'sys');
+  instantLine('HACKER MODE v0.4.6', 'sys');
   instantLine('// local uplink on this machine only. nothing leaves it, nothing is saved.', 'comment');
   instantLine('> uplink idle. send Claude Code a prompt, then type.', 'wait');
   newLine('');
