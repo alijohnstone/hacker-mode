@@ -12,7 +12,12 @@ One command in your terminal, with Claude Code installed:
 claude plugin install hacker-mode --marketplace alijohnstone/hacker-mode
 ```
 
-Or inside a Claude Code session: `/plugin install alijohnstone/hacker-mode`
+Or inside a Claude Code session, in two steps:
+
+```
+/plugin marketplace add alijohnstone/hacker-mode
+/plugin install hacker-mode@hacker-mode
+```
 
 It works on macOS and Linux, not on Windows. It needs Node.js 18 or later (`node --version`; `brew install node` if it's missing).
 
@@ -51,10 +56,21 @@ The page only shows code. Nothing you type there reaches Claude Code or changes 
 
 - Everything runs on your machine. The page's server listens on 127.0.0.1 only, so nothing else on your network can reach it, and it refuses requests from other websites.
 - Nothing leaves your machine: no analytics, telemetry, update checks or other outbound requests. The page's security policy only lets it talk to the local server.
-- Nothing is saved. Code and Claude's text are held in memory and dropped when the session ends. The only things remembered are your settings: on or off in the plugin's own data folder, and the page's theme and speed in your browser.
+- Nothing is saved. Code and Claude's text are held in memory and dropped when the session ends. The only things remembered are your settings: on or off in the plugin's own data folder, and the page's theme, speed, Auto, sound and effects choices in your browser.
 - The prompts you type are never sent to the page.
 - The plugin reads only the file Claude just edited (to replay it), its own setting and its own page files. It never searches your folders or changes any file.
 - The server stops by itself after 30 minutes with no page open and no Claude Code activity.
+
+## Update
+
+Claude Code may not pick up new versions of plugins from other people's marketplaces by itself. To get the latest:
+
+```bash
+claude plugin marketplace update hacker-mode
+claude plugin update hacker-mode@hacker-mode
+```
+
+Then start a new Claude Code session.
 
 ## Uninstall
 
